@@ -5,7 +5,7 @@ services:
     name: text-classification-service
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build
+    buildCommand: export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm build
     startCommand: node dist/server.js
     healthCheckPath: /health
     envVars:

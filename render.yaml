@@ -1,0 +1,25 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, pick this repo, then paste the
+# OpenAI key when asked. Render provides PORT itself.
+services:
+  - type: web
+    name: text-classification-service
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build
+    startCommand: node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: LLM_PROVIDER
+        value: openai
+      - key: OPENAI_API_KEY
+        sync: false
+      # Render's proxy sits in front of the app; see "Deploying" in the README.
+      - key: TRUST_PROXY
+        value: "1"
+      # Public demo: keep the per-client allowance low (20 is the minimum, one full batch).
+      - key: RATE_LIMIT_MAX
+        value: "20"

@@ -20,7 +20,7 @@ export function requestContext(req: Request, res: Response, next: NextFunction) 
   const elapsed = startTimer();
   res.on('finish', () => {
     req.log.info(
-      { method: req.method, path: req.originalUrl, status: res.statusCode, durationMs: elapsed() },
+      { method: req.method, path: req.originalUrl, status: res.statusCode, ip: req.ip, durationMs: elapsed() },
       'request completed',
     );
   });

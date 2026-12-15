@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import { errorHandler, notFound } from './middleware/error-handler';
 import { FixedWindowLimiter, type RateLimitOptions } from './middleware/rate-limit';
 import { requestContext } from './middleware/request-context';
+import { DEMO_PAGE } from './modules/demo/demo.page';
 import { CATEGORIES, type ServiceOptions, createClassificationModule } from './modules/classification';
 import type { LlmProvider } from './providers';
 
@@ -29,6 +30,10 @@ export function createApp({ provider, service, rateLimit, trustProxy = 0 }: AppD
 
   app.use(requestContext);
   app.use(express.json({ limit: BODY_LIMIT }));
+
+  app.get('/', (_req, res) => {
+    res.type('html').send(DEMO_PAGE);
+  });
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', provider: provider.name, categories: CATEGORIES, uptimeSec: Math.round(process.uptime()) });

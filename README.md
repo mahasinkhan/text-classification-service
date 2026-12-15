@@ -29,6 +29,8 @@ Try it:
 curl -X POST http://localhost:3000/api/v1/classify -H "Content-Type: application/json" -d "{\"text\":\"My order arrived broken and nobody replied to my emails\"}"
 ```
 
+Or open `http://localhost:3000/` in a browser for a small try-it page that calls the same API.
+
 Or run a batch of sample messages against the running server:
 
 ```bash
@@ -167,7 +169,8 @@ Response (`200`, mock provider):
 - Texts are sent to the model `BATCH_CONCURRENCY` at a time, not all at once.
 - Each text counts as one call against the rate limit.
 
-`GET /health` returns the service status and the list of categories.
+`GET /health` returns the service status and the list of categories. `GET /` serves a try-it page
+for people who want to test the API from a browser; it only calls the endpoint above.
 
 ### Errors
 
@@ -297,6 +300,20 @@ model counted a general-knowledge question as a customer asking for information.
 confident on that miss, the same as on its correct answers, so confidence alone would not have sent
 it for review. Catching this kind of error is what the eval is for.
 
+## Deploying
+
+`render.yaml` is a Render Blueprint: in the Render dashboard choose **New > Blueprint**, pick this
+repository and paste the OpenAI key when asked. It builds with `pnpm build`, starts
+`node dist/server.js`, uses `/health` as the health check, and sets `RATE_LIMIT_MAX=20` because the
+demo is public.
+
+`TRUST_PROXY=1` makes the rate limiter use the address Render's proxy reports instead of the proxy's
+own. The access log line includes `ip`; if every request shows the same internal address there, raise
+`TRUST_PROXY` to `2`.
+
+On Render's free plan the service sleeps after 15 minutes without traffic and takes about a minute to
+wake up, so open `/health` shortly before a demo.
+
 ## Project structure
 
 ```
@@ -307,6 +324,7 @@ src/
   lib/                            errors, logger, timer, ttl-cache
   middleware/                     request id + access log, body validation, rate limit, error handler
   providers/                      LlmProvider interface, Gemini, OpenAI, mock, shared fetch wrapper
+  modules/demo/demo.page.ts       try-it page served at GET /
   modules/classification/
     classification.routes.ts
     classification.controller.ts  HTTP only: read input, shape single and batch responses
@@ -319,6 +337,7 @@ scripts/smoke.ts                  sends sample messages to a running server
 scripts/eval.ts                   accuracy report against eval/dataset.json
 eval/dataset.json                 40 labelled messages
 postman/                          Postman collection
+render.yaml                       Render Blueprint for the live deployment
 ```
 
 The controller knows nothing about the AI provider, and the service knows nothing about Express.
@@ -331,7 +350,7 @@ one new class and one `case` in `providers/index.ts`.
 pnpm test
 ```
 
-61 tests. They run against the mock provider and fake providers, so they need no network access or API
+62 tests. They run against the mock provider and fake providers, so they need no network access or API
 key. They cover validation, error mapping, retries on retryable vs non-retryable failures, timeouts,
 messy or invalid model output, the confidence calculation, prompt-injection delimiters, rate limiting
 (including spoofed `X-Forwarded-For`), cache hits, expiry and in-flight sharing, batch ordering,

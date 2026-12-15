@@ -4,6 +4,7 @@
   "description": "REST API that classifies customer text as Complaint, Query, Feedback or Other using an LLM.",
   "main": "dist/server.js",
   "private": true,
+  "packageManager": "pnpm@11.22.0",
   "author": "Mahasin Khan",
   "license": "MIT",
   "engines": {

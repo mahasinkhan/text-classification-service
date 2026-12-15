@@ -98,3 +98,13 @@ describe('GET /health', () => {
     expect(res.body).toMatchObject({ status: 'ok', categories: ['Complaint', 'Query', 'Feedback', 'Other'] });
   });
 });
+
+describe('GET /', () => {
+  it('serves the try-it page', async () => {
+    const res = await request(app).get('/');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.text).toContain('/api/v1/classify');
+    expect(res.text).not.toContain('innerHTML');
+  });
+});

@@ -26,7 +26,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     const level = err.statusCode >= 500 ? 'error' : 'warn';
     log[level]({ code: err.code, details: err.details }, err.message);
     return res.status(err.statusCode).json({
-      error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) },
+      error: { code: err.code, message: err.message, ...(err.details && err.statusCode < 500 ? { details: err.details } : {}) },
       requestId: req.id,
     });
   }

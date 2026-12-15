@@ -82,6 +82,7 @@ describe('POST /api/v1/classify', () => {
     expect(res.status).toBe(502);
     expect(res.body.error.code).toBe('UPSTREAM_ERROR');
     expect(JSON.stringify(res.body)).not.toMatch(/\n\s+at /);
+    expect(JSON.stringify(res.body)).not.toContain('secret detail');
   });
 
   it('only exposes POST on the classify route', async () => {

@@ -287,6 +287,16 @@ of right and wrong answers, and every miss with the reason it is a tricky case. 
 prompt change and compare. The keyword `mock` provider scores 26/40 (65%), mostly missing Complaints
 and Feedback that have no obvious keywords, which is the baseline the LLM has to beat.
 
+### Results
+
+`gpt-4o-mini` with prompt `v2`, 15 Dec 2026: **39/40 (97.5%)**. Complaint, Query and Feedback were
+10/10 each and Other was 9/10.
+
+The one miss: "What is the capital of Australia?" came back as Query instead of Other, because the
+model counted a general-knowledge question as a customer asking for information. It was 0.99
+confident on that miss, the same as on its correct answers, so confidence alone would not have sent
+it for review. Catching this kind of error is what the eval is for.
+
 ## Project structure
 
 ```

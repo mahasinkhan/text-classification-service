@@ -133,7 +133,7 @@ async function main() {
 }
 
 main().catch((err: Error) => {
-  console.error(`Eval failed against ${baseUrl}: ${err.message}`);
+  console.error(`Eval failed against ${baseUrl}: ${err.message}${err.cause instanceof Error ? ` (${err.cause.message})` : ''}`);
   console.error('Is the server running? Start it with: pnpm dev');
   process.exit(1);
 });

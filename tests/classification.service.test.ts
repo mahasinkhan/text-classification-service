@@ -130,3 +130,54 @@ describe('buildUserPrompt', () => {
     expect(prompt.match(/<\/?text>/gi)).toHaveLength(2);
   });
 });
+
+describe('ClassificationService cache', () => {
+  const cached = { ...opts, maxRetries: 0, cache: { ttlMs: 60_000, maxEntries: 100 } };
+
+  it('serves an identical text from the cache without calling the model again', async () => {
+    const p = provider(answer('Complaint', 'high'));
+    const service = new ClassificationService(p, cached);
+
+    const first = await service.classify(input, log);
+    const second = await service.classify(input, log);
+
+    expect(p.calls).toHaveLength(1);
+    expect(first.meta).toMatchObject({ cached: false, attempts: 1 });
+    expect(second).toMatchObject({ category: 'Complaint', confidence: first.confidence });
+    expect(second.meta).toMatchObject({ cached: true, attempts: 0, aiLatencyMs: 0, calls: [] });
+    expect(second.meta.usage).toBeUndefined();
+  });
+
+  it('sends one model call for identical texts that arrive at the same time', async () => {
+    const p = provider(answer('Query', 'medium'));
+    const service = new ClassificationService(p, cached);
+
+    const results = await Promise.all([service.classify(input, log), service.classify(input, log), service.classify(input, log)]);
+
+    expect(p.calls).toHaveLength(1);
+    expect(results.map((r) => r.meta.cached)).toEqual([false, true, true]);
+  });
+
+  it('does not cache failures', async () => {
+    const p = provider(new UpstreamError('openai responded with 503', false), answer('Feedback', 'high'));
+    const service = new ClassificationService(p, cached);
+
+    await expect(service.classify(input, log)).rejects.toThrow('503');
+    await expect(service.classify(input, log)).resolves.toMatchObject({ category: 'Feedback' });
+    expect(p.calls).toHaveLength(2);
+  });
+
+  it('treats different texts separately and is off without cache options', async () => {
+    const p = provider(answer('Query', 'high'));
+    const withCache = new ClassificationService(p, cached);
+    await withCache.classify({ text: 'one' }, log);
+    await withCache.classify({ text: 'two' }, log);
+    expect(p.calls).toHaveLength(2);
+
+    const q = provider(answer('Query', 'high'));
+    const noCache = new ClassificationService(q, { ...opts, maxRetries: 0 });
+    await noCache.classify(input, log);
+    await noCache.classify(input, log);
+    expect(q.calls).toHaveLength(2);
+  });
+});

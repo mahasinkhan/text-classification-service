@@ -36,3 +36,10 @@ export class UpstreamError extends AppError {
     super(statusCode, statusCode === 504 ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR', message, details);
   }
 }
+
+/** The client used up its allowance for the current window. The middleware sets Retry-After. */
+export class RateLimitError extends AppError {
+  constructor(public readonly retryAfterSec: number) {
+    super(429, 'RATE_LIMITED', `Too many requests. Try again in ${retryAfterSec}s`);
+  }
+}

@@ -11,7 +11,11 @@ const app = createApp({
     timeoutMs: env.LLM_TIMEOUT_MS,
     maxRetries: env.LLM_MAX_RETRIES,
     temperature: env.LLM_TEMPERATURE,
+    cache: { ttlMs: env.CACHE_TTL_MS, maxEntries: env.CACHE_MAX_ENTRIES },
+    batchConcurrency: env.BATCH_CONCURRENCY,
   },
+  rateLimit: { windowMs: env.RATE_LIMIT_WINDOW_MS, max: env.RATE_LIMIT_MAX },
+  trustProxy: env.TRUST_PROXY,
 });
 
 const server = app.listen(env.PORT, () => {

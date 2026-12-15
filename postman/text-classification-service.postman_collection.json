@@ -113,6 +113,40 @@
       }
     },
     {
+      "name": "Batch - several messages in one call",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/classify",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"texts\": [\n    \"I was charged twice for my subscription this month and support has not replied in 4 days.\",\n    \"Do you ship to Bangalore, and how long does delivery usually take?\",\n    \"It would be nice if the app had a dark mode.\",\n    \"Hi\"\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Batch - validation error on one item",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/classify",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"texts\": [\n    \"Where is my parcel?\",\n    \"   \"\n  ]\n}"
+        }
+      }
+    },
+    {
       "name": "Validation error - empty text",
       "request": {
         "method": "POST",

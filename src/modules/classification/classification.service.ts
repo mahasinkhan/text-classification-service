@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import type { Logger } from 'pino';
 import { UpstreamError } from '../../lib/errors';
+import { TtlCache } from '../../lib/ttl-cache';
 import { sleep, startTimer } from '../../lib/timer';
 import type { LlmProvider } from '../../providers';
 import type { CompletionResult } from '../../providers/llm-provider';
@@ -13,7 +15,15 @@ export interface ServiceOptions {
   temperature: number;
   /** Base delay for exponential backoff between attempts. */
   retryDelayMs?: number;
+  /** Reuse results for identical texts. Leave out (or set ttlMs to 0) to turn caching off. */
+  cache?: { ttlMs: number; maxEntries: number };
+  /** How many texts of one batch are sent to the model at the same time. */
+  batchConcurrency?: number;
 }
+
+export type BatchItemResult =
+  | { index: number; ok: true; result: Classification }
+  | { index: number; ok: false; error: unknown };
 
 export interface AiCallTiming {
   attempt: number;
@@ -34,6 +44,8 @@ export interface Classification {
     model: string;
     promptVersion: string;
     attempts: number;
+    /** True when the result came from the cache (or an identical request already in flight). */
+    cached: boolean;
     aiLatencyMs: number;
     calls: AiCallTiming[];
     usage?: CompletionResult['usage'];
@@ -42,15 +54,90 @@ export interface Classification {
 
 export class ClassificationService {
   private readonly retryDelayMs: number;
+  private readonly batchConcurrency: number;
+  private readonly cache?: TtlCache<Classification>;
+  /** Identical texts that are being classified right now, so a burst of duplicates costs one call. */
+  private readonly inflight = new Map<string, Promise<Classification>>();
 
   constructor(
     private readonly provider: LlmProvider,
     private readonly options: ServiceOptions,
   ) {
     this.retryDelayMs = options.retryDelayMs ?? 400;
+    this.batchConcurrency = Math.max(1, options.batchConcurrency ?? 4);
+    if (options.cache && options.cache.ttlMs > 0 && options.cache.maxEntries > 0) {
+      this.cache = new TtlCache(options.cache.ttlMs, options.cache.maxEntries);
+    }
+  }
+
+  get providerName(): string {
+    return this.provider.name;
+  }
+
+  get promptVersion(): string {
+    return PROMPT_VERSION;
   }
 
   async classify(input: ClassifyRequest, log: Logger): Promise<Classification> {
+    if (!this.cache) return this.callModel(input, log);
+
+    const key = this.cacheKey(input.text);
+    const hit = this.cache.get(key);
+    if (hit) {
+      log.info({ cache: 'hit', category: hit.category, confidence: hit.confidence }, 'classification served from cache');
+      return asCached(hit);
+    }
+
+    const pending = this.inflight.get(key);
+    if (pending) {
+      log.info({ cache: 'inflight' }, 'joined an identical classification already in progress');
+      return asCached(await pending);
+    }
+
+    const call = this.callModel(input, log);
+    this.inflight.set(key, call);
+    try {
+      const result = await call;
+      this.cache.set(key, result);
+      return result;
+    } finally {
+      this.inflight.delete(key);
+    }
+  }
+
+  /**
+   * Classifies several texts with at most `batchConcurrency` model calls at a
+   * time. One failing text does not fail the others: every item comes back in
+   * its original position with either a result or an error.
+   */
+  async classifyMany(texts: string[], log: Logger): Promise<BatchItemResult[]> {
+    const results: BatchItemResult[] = new Array(texts.length);
+    let next = 0;
+
+    const worker = async () => {
+      while (next < texts.length) {
+        const index = next++;
+        try {
+          const result = await this.classify({ text: texts[index]! }, log.child({ batchIndex: index }));
+          results[index] = { index, ok: true, result };
+        } catch (error) {
+          results[index] = { index, ok: false, error };
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(this.batchConcurrency, texts.length) }, worker));
+    return results;
+  }
+
+  /** Same text, provider, prompt and temperature -> same answer, so the result can be reused. */
+  private cacheKey(text: string): string {
+    return createHash('sha256')
+      .update([this.provider.name, PROMPT_VERSION, this.options.temperature, text].join('\u0000'))
+      .digest('hex');
+  }
+
+  private async callModel(input: ClassifyRequest, log: Logger): Promise<Classification> {
     const user = buildUserPrompt(input);
     const calls: AiCallTiming[] = [];
     const totalAttempts = this.options.maxRetries + 1;
@@ -87,6 +174,7 @@ export class ClassificationService {
             model: completion.model,
             promptVersion: PROMPT_VERSION,
             attempts: attempt,
+            cached: false,
             aiLatencyMs: round(calls.reduce((sum, c) => sum + c.durationMs, 0)),
             calls,
             usage: completion.usage,
@@ -168,3 +256,9 @@ function toUpstreamError(err: unknown): UpstreamError {
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/** A reused result made no new AI call, so it reports no attempts, latency or token usage. */
+function asCached(result: Classification): Classification {
+  const { usage: _usage, ...meta } = result.meta;
+  return { ...result, meta: { ...meta, cached: true, attempts: 0, aiLatencyMs: 0, calls: [] } };
+}

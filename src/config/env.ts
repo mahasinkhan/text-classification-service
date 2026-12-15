@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { z } from 'zod';
+import { BATCH_MAX_ITEMS } from '../modules/classification/classification.schema';
 
 const schema = z
   .object({
@@ -16,6 +17,15 @@ const schema = z
     LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
     LLM_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
     LLM_TEMPERATURE: z.coerce.number().min(0).max(2).default(0),
+
+    RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+    RATE_LIMIT_MAX: z.coerce.number().int().min(0).default(60),
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+
+    CACHE_TTL_MS: z.coerce.number().int().min(0).default(300_000),
+    CACHE_MAX_ENTRIES: z.coerce.number().int().positive().default(1000),
+
+    BATCH_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(4),
   })
   .superRefine((cfg, ctx) => {
     if (cfg.LLM_PROVIDER === 'gemini' && !cfg.GEMINI_API_KEY) {
@@ -23,6 +33,13 @@ const schema = z
     }
     if (cfg.LLM_PROVIDER === 'openai' && !cfg.OPENAI_API_KEY) {
       ctx.addIssue({ code: 'custom', path: ['OPENAI_API_KEY'], message: 'required when LLM_PROVIDER=openai' });
+    }
+    if (cfg.RATE_LIMIT_MAX > 0 && cfg.RATE_LIMIT_MAX < BATCH_MAX_ITEMS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RATE_LIMIT_MAX'],
+        message: `must be 0 (off) or at least ${BATCH_MAX_ITEMS}, otherwise a full batch could never pass`,
+      });
     }
   });
 

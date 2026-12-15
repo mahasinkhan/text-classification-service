@@ -10,6 +10,10 @@ Because every call costs money, the service also has per-client rate limiting, a
 repeated texts, a batch mode for up to 20 messages per request, and an eval script that measures
 accuracy against a labelled dataset.
 
+**Live demo:** https://text-classification-service.onrender.com - open it for a try-it page, or call
+`POST https://text-classification-service.onrender.com/api/v1/classify` directly. It runs on Render free
+hosting, so the first request after 15 idle minutes takes about a minute while it wakes up.
+
 ## Quick start
 
 Requirements: Node 18.17+ and pnpm.

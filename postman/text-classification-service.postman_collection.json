@@ -6,7 +6,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:3000"
+      "value": "https://text-classification-service.onrender.com"
     }
   ],
   "item": [
